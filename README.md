@@ -13,7 +13,7 @@ See [docs/architecture.md](docs/architecture.md) for design details.
 ## Prerequisites
 
 - Goose `v2026.6` (auto-detected at `../goose-v2026.6-linux-x64/goose` or on `PATH`)
-- GTK4 development headers and binary typelibs (`Gtk-4.0.typelib`, `libgirepository-2.0.so.0`, GLib >= 2.80)
+- GTK4 (>= 4.12) development headers and binary typelibs (`Gtk-4.0.typelib`, `libgirepository-2.0.so.0`, GLib >= 2.80)
 - `cmake` (>= 3.20), `pkg-config`, `glib-2.0`, `gobject-2.0`, `gio-2.0`, and a C99 compiler
 - `blueprint-compiler` (for `make codegen`)
 

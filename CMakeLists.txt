@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 project(goose_gtk4_package C)
 
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(GTK4 REQUIRED IMPORTED_TARGET gtk4)
+pkg_check_modules(GTK4 REQUIRED IMPORTED_TARGET gtk4>=4.12)
 
 add_library(goose_gtk4 STATIC
     src/gtk4_internal.h
