@@ -67,3 +67,7 @@ import gtk4_wake from "./path/to/gtk4/gtk4_wake";
 | `examples/editor/` | Standalone **Goose Editor** (CLI file open, atomic save, Undo/Redo, Find & Replace, themes, zoom) |
 | `test/test_codegen.goose`, `test/test_codegen.build` | Pure-Goose codegen sync, FFI symbol parity, and positive/negative UI validation tests |
 | `test/test_worker_wake.goose` | End-to-end `thread_fn` + `gtk4_wake` prompt-wakeup test |
+
+## License
+
+Licensed under the [Mozilla Public License 2.0](LICENSE) (`MPL-2.0`). GTK4 and GLib are dynamically linked and remain under their own licenses (`LGPL-2.1-or-later`).
