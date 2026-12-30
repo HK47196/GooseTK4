@@ -1,0 +1,417 @@
+using Gtk 4.0;
+
+TextBuffer buf_notes {
+  changed => $on_notes_changed();
+  modified-changed => $on_notes_modified();
+}
+
+Adjustment adj_font_size {
+  lower: 10;
+  upper: 28;
+  value: 14;
+  step-increment: 1;
+  page-increment: 2;
+}
+
+Adjustment adj_speed {
+  lower: 1;
+  upper: 10;
+  value: 3;
+  step-increment: 1;
+  page-increment: 2;
+}
+
+menu main_menu {
+  section {
+    item {
+      label: "Open Notes…";
+      action: "win.open";
+    }
+    item {
+      label: "Save Notes…";
+      action: "win.save";
+    }
+  }
+  section {
+    item {
+      label: "About";
+      action: "win.about";
+    }
+    item {
+      label: "Quit";
+      action: "win.quit";
+    }
+  }
+}
+
+Window main_window {
+  title: "Goose + GTK4 Showcase";
+  default-width: 780;
+  default-height: 640;
+
+  ShortcutController {
+    propagation-phase: bubble;
+
+    Shortcut {
+      trigger: "<Control>Return";
+      action: "action(win.add)";
+    }
+    Shortcut {
+      trigger: "<Control>o";
+      action: "action(win.open)";
+    }
+    Shortcut {
+      trigger: "<Control>s";
+      action: "action(win.save)";
+    }
+    Shortcut {
+      trigger: "<Control>q";
+      action: "action(win.quit)";
+    }
+  }
+
+  [titlebar]
+  HeaderBar {
+    [start]
+    StackSwitcher {
+      stack: main_stack;
+    }
+
+    [title]
+    Box {
+      orientation: vertical;
+      valign: center;
+
+      Label {
+        label: "Goose + GTK4";
+        styles ["title"]
+      }
+
+      Label {
+        label: "Zero Rust • Zero Browser • Native IME";
+        styles ["subtitle"]
+      }
+    }
+
+    [end]
+    MenuButton {
+      icon-name: "open-menu-symbolic";
+      menu-model: main_menu;
+      tooltip-text: "Application Menu";
+    }
+
+    [end]
+    Button {
+      label: "Clear Done";
+      clicked => $on_clear_done();
+    }
+  }
+
+  child: Stack main_stack {
+    transition-type: crossfade;
+
+    StackPage {
+      name: "tasks";
+      title: "Tasks & IME";
+      child: Box {
+        orientation: vertical;
+        spacing: 10;
+        margin-start: 16;
+        margin-end: 16;
+        margin-top: 12;
+        margin-bottom: 12;
+
+        // Tasks section
+        Box {
+          orientation: horizontal;
+          spacing: 8;
+
+          Label {
+            label: "Tasks (declarative task_row.blp)";
+            xalign: 0;
+            hexpand: true;
+            styles ["section-title"]
+          }
+
+          Label lbl_task_stats {
+            label: "0 done / 0 total";
+            styles ["title-badge"]
+          }
+        }
+
+        Box {
+          orientation: horizontal;
+          spacing: 8;
+
+          Entry entry_task {
+            hexpand: true;
+            placeholder-text: "Add a task (Ctrl+Enter or Enter)...";
+            activate => $on_add();
+          }
+
+          Button {
+            label: "Add";
+            styles ["suggested-action"]
+            clicked => $on_add();
+          }
+        }
+
+        ScrolledWindow {
+          vexpand: true;
+          min-content-height: 130;
+          has-frame: true;
+
+          child: ListBox list_tasks {
+            selection-mode: none;
+            styles ["boxed-list"]
+          };
+        }
+
+        Separator {
+          orientation: horizontal;
+        }
+
+        // Scratchpad section
+        Box {
+          orientation: horizontal;
+          spacing: 8;
+
+          Label {
+            label: "IME & Unicode Scratchpad";
+            xalign: 0;
+            hexpand: true;
+            styles ["section-title"]
+          }
+
+          Button {
+            label: "Undo";
+            sensitive: bind buf_notes.can-undo;
+            clicked => $on_undo();
+          }
+
+          Button {
+            label: "Redo";
+            sensitive: bind buf_notes.can-redo;
+            clicked => $on_redo();
+          }
+
+          Button {
+            label: "Insert Unicode Sample";
+            clicked => $on_insert_sample();
+          }
+        }
+
+        Box {
+          orientation: horizontal;
+          spacing: 10;
+
+          CheckButton {
+            label: "Highlight";
+            toggled => $on_highlight_toggled();
+          }
+
+          Label {
+            label: "Monospace:";
+          }
+
+          Switch sw_mono {
+            valign: center;
+          }
+
+          CheckButton chk_details {
+            label: "Details";
+          }
+
+          Label {
+            label: "Font:";
+            margin-start: 8;
+          }
+
+          Scale {
+            orientation: horizontal;
+            adjustment: adj_font_size;
+            digits: 0;
+            draw-value: true;
+            value-pos: right;
+            hexpand: true;
+            value-changed => $on_font_changed();
+          }
+        }
+
+        Revealer {
+          reveal-child: bind chk_details.active;
+          transition-type: slide_down;
+
+          child: Label {
+            label: "Shortcuts: Ctrl+Enter add • Ctrl+O open • Ctrl+S save • Ctrl+Q quit. Editing notes arms close-request confirmation.";
+            xalign: 0;
+            wrap: true;
+            styles ["info-banner"]
+          };
+        }
+
+        ScrolledWindow {
+          vexpand: true;
+          min-content-height: 130;
+          has-frame: true;
+
+          child: TextView text_notes {
+            buffer: buf_notes;
+            wrap-mode: word_char;
+            monospace: bind sw_mono.active;
+            top-margin: 10;
+            bottom-margin: 10;
+            left-margin: 12;
+            right-margin: 12;
+            styles ["notes-view"]
+          };
+        }
+
+        Label lbl_text_stats {
+          label: "0 bytes • 0 chars • 1 line";
+          xalign: 0;
+          styles ["status-bar"]
+        }
+      };
+    }
+
+    StackPage {
+      name: "list";
+      title: "Virtual List";
+      child: Box {
+        orientation: vertical;
+        spacing: 10;
+        margin-start: 16;
+        margin-end: 16;
+        margin-top: 12;
+        margin-bottom: 12;
+
+        Box {
+          orientation: horizontal;
+          spacing: 8;
+
+          Label {
+            label: "Virtualized GtkListView (GListStore)";
+            xalign: 0;
+            hexpand: true;
+            styles ["section-title"]
+          }
+
+          Label lbl_list_status {
+            label: "0 rows";
+            styles ["title-badge"]
+          }
+
+          Button {
+            label: "Populate 5,000 Rows";
+            styles ["suggested-action"]
+            clicked => $on_populate_list();
+          }
+
+          Button {
+            label: "Clear";
+            clicked => $on_clear_list();
+          }
+        }
+
+        ScrolledWindow {
+          vexpand: true;
+          has-frame: true;
+
+          child: ListView list_items {
+            activate => $on_list_activate();
+          };
+        }
+
+        Label lbl_list_selected {
+          label: "Double-click or press Enter on any row to inspect.";
+          xalign: 0;
+          styles ["status-bar"]
+        }
+      };
+    }
+
+    StackPage {
+      name: "canvas";
+      title: "Canvas & Widgets";
+      child: Box {
+        orientation: vertical;
+        spacing: 12;
+        margin-start: 16;
+        margin-end: 16;
+        margin-top: 12;
+        margin-bottom: 12;
+
+        Box {
+          orientation: horizontal;
+          spacing: 10;
+
+          Label {
+            label: "Procedural RGBA8 Texture (GdkMemoryTexture)";
+            xalign: 0;
+            hexpand: true;
+            styles ["section-title"]
+          }
+
+          Spinner {
+            spinning: bind sw_animate.active;
+          }
+
+          Label {
+            label: "Animate:";
+          }
+
+          Switch sw_animate {
+            active: false;
+            valign: center;
+            state-set => $on_animate_toggled();
+          }
+        }
+
+        Box {
+          orientation: horizontal;
+          spacing: 12;
+
+          Label {
+            label: "Pattern:";
+          }
+
+          DropDown dd_pattern {
+            notify::selected => $on_pattern_changed();
+          }
+
+          Label {
+            label: "Speed:";
+            margin-start: 8;
+          }
+
+          SpinButton {
+            adjustment: adj_speed;
+            digits: 0;
+            value-changed => $on_speed_changed();
+          }
+
+          Label {
+            label: "320×160 RGBA8";
+            hexpand: true;
+            xalign: 1;
+            styles ["status-bar"]
+          }
+        }
+
+        Picture pic_canvas {
+          vexpand: true;
+          hexpand: true;
+          can-shrink: true;
+          content-fit: contain;
+          styles ["canvas-frame"]
+        }
+
+        ProgressBar progress_phase {
+          show-text: true;
+          fraction: 0.0;
+        }
+      };
+    }
+  };
+}

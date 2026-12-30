@@ -1,0 +1,53 @@
+.section-title {
+    font-weight: 700;
+    font-size: 13pt;
+}
+
+.title-badge {
+    font-size: 10pt;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background-color: rgba(53, 132, 228, 0.14);
+    border: 1px solid rgba(53, 132, 228, 0.28);
+    color: #1c5ba8;
+}
+
+.info-banner {
+    font-size: 10pt;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background-color: rgba(53, 132, 228, 0.10);
+    border: 1px solid rgba(53, 132, 228, 0.22);
+}
+
+.status-bar {
+    font-size: 10pt;
+    opacity: 0.78;
+}
+
+.done-task label {
+    text-decoration-line: line-through;
+    opacity: 0.58;
+}
+
+.delete-btn {
+    min-width: 28px;
+    min-height: 28px;
+    padding: 0 6px;
+}
+
+.canvas-frame {
+    border: 1px solid rgba(0, 0, 0, 0.16);
+    border-radius: 8px;
+    background-color: #11131a;
+}
+
+textview.notes-view {
+    font-size: 14pt;
+}
+
+textview.notes-highlight,
+textview.notes-highlight text {
+    background-color: alpha(#f5c211, 0.18);
+}

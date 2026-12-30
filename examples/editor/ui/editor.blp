@@ -1,0 +1,318 @@
+using Gtk 4.0;
+
+TextBuffer buf {
+  changed => $on_buf_changed();
+  modified-changed => $on_buf_modified();
+  notify::cursor-position => $on_cursor_moved();
+}
+
+menu editor_menu {
+  section {
+    item {
+      label: "New";
+      action: "win.new";
+    }
+    item {
+      label: "Open…";
+      action: "win.open";
+    }
+    item {
+      label: "Save";
+      action: "win.save";
+    }
+    item {
+      label: "Save As…";
+      action: "win.save_as";
+    }
+  }
+  section {
+    item {
+      label: "Find & Replace";
+      action: "win.find";
+    }
+    item {
+      label: "Zoom In";
+      action: "win.zoom_in";
+    }
+    item {
+      label: "Zoom Out";
+      action: "win.zoom_out";
+    }
+    item {
+      label: "Reset Zoom";
+      action: "win.zoom_reset";
+    }
+  }
+  section {
+    item {
+      label: "About";
+      action: "win.about";
+    }
+    item {
+      label: "Quit";
+      action: "win.quit";
+    }
+  }
+}
+
+Window main_window {
+  title: "Goose Editor";
+  default-width: 860;
+  default-height: 640;
+
+  ShortcutController {
+    propagation-phase: bubble;
+
+    Shortcut {
+      trigger: "<Control>n";
+      action: "action(win.new)";
+    }
+    Shortcut {
+      trigger: "<Control>o";
+      action: "action(win.open)";
+    }
+    Shortcut {
+      trigger: "<Control>s";
+      action: "action(win.save)";
+    }
+    Shortcut {
+      trigger: "<Control><Shift>s";
+      action: "action(win.save_as)";
+    }
+    Shortcut {
+      trigger: "<Control>f";
+      action: "action(win.find)";
+    }
+    Shortcut {
+      trigger: "<Control>equal";
+      action: "action(win.zoom_in)";
+    }
+    Shortcut {
+      trigger: "<Control>plus";
+      action: "action(win.zoom_in)";
+    }
+    Shortcut {
+      trigger: "<Control>minus";
+      action: "action(win.zoom_out)";
+    }
+    Shortcut {
+      trigger: "<Control>0";
+      action: "action(win.zoom_reset)";
+    }
+    Shortcut {
+      trigger: "<Control>q";
+      action: "action(win.quit)";
+    }
+    Shortcut {
+      trigger: "Escape";
+      action: "action(win.escape)";
+    }
+  }
+
+  [titlebar]
+  HeaderBar {
+    [start]
+    Button {
+      label: "Open";
+      action-name: "win.open";
+      tooltip-text: "Open file (Ctrl+O)";
+    }
+
+    [start]
+    Button {
+      label: "Save";
+      action-name: "win.save";
+      tooltip-text: "Save file (Ctrl+S)";
+      styles ["suggested-action"]
+    }
+
+    [title]
+    Box {
+      orientation: vertical;
+      valign: center;
+
+      Label lbl_doc_title {
+        label: "Untitled";
+        styles ["title"]
+      }
+
+      Label lbl_doc_path {
+        label: "New document";
+        ellipsize: middle;
+        styles ["subtitle"]
+      }
+    }
+
+    [end]
+    MenuButton {
+      icon-name: "open-menu-symbolic";
+      menu-model: editor_menu;
+      tooltip-text: "Editor Menu";
+    }
+
+    [end]
+    Button {
+      label: "Find";
+      action-name: "win.find";
+      tooltip-text: "Find & Replace (Ctrl+F)";
+    }
+
+    [end]
+    Button {
+      label: "Redo";
+      sensitive: bind buf.can-redo;
+      clicked => $on_redo();
+    }
+
+    [end]
+    Button {
+      label: "Undo";
+      sensitive: bind buf.can-undo;
+      clicked => $on_undo();
+    }
+  }
+
+  child: Box {
+    orientation: vertical;
+
+    Revealer rev_find {
+      reveal-child: false;
+      transition-type: slide_down;
+
+      child: Box {
+        orientation: vertical;
+        spacing: 6;
+        styles ["find-bar"]
+
+        Box {
+          orientation: horizontal;
+          spacing: 6;
+
+          Entry entry_find {
+            hexpand: true;
+            placeholder-text: "Find…";
+            changed => $on_find_changed();
+            activate => $on_find_next();
+          }
+
+          Button {
+            label: "Prev";
+            clicked => $on_find_prev();
+          }
+
+          Button {
+            label: "Next";
+            clicked => $on_find_next();
+          }
+
+          CheckButton chk_case {
+            label: "Aa";
+            tooltip-text: "Match case";
+            toggled => $on_case_toggled();
+          }
+
+          Label lbl_matches {
+            label: "";
+            width-chars: 9;
+            xalign: 0.5;
+            styles ["match-count"]
+          }
+
+          Button {
+            label: "×";
+            tooltip-text: "Close find bar (Esc)";
+            styles ["flat"]
+            clicked => $on_find_close();
+          }
+        }
+
+        Box {
+          orientation: horizontal;
+          spacing: 6;
+
+          Entry entry_replace {
+            hexpand: true;
+            placeholder-text: "Replace with…";
+            activate => $on_replace_one();
+          }
+
+          Button {
+            label: "Replace";
+            clicked => $on_replace_one();
+          }
+
+          Button {
+            label: "Replace All";
+            clicked => $on_replace_all();
+          }
+        }
+      };
+    }
+
+    ScrolledWindow {
+      vexpand: true;
+
+      child: TextView text_editor {
+        buffer: buf;
+        wrap-mode: word_char;
+        monospace: bind sw_mono.active;
+        top-margin: 14;
+        bottom-margin: 14;
+        left-margin: 18;
+        right-margin: 18;
+        styles ["editor-view"]
+      };
+    }
+
+    Separator {
+      orientation: horizontal;
+    }
+
+    Box {
+      orientation: horizontal;
+      spacing: 12;
+      styles ["status-footer"]
+
+      Label lbl_cursor {
+        label: "Ln 1, Col 1";
+      }
+
+      Label lbl_stats {
+        label: "1 line • 0 chars • 0 bytes";
+      }
+
+      Label lbl_notice {
+        label: "";
+        hexpand: true;
+        xalign: 0;
+        ellipsize: end;
+        styles ["notice-text"]
+      }
+
+      CheckButton chk_wrap {
+        label: "Wrap";
+        active: true;
+        toggled => $on_wrap_toggled();
+      }
+
+      Label {
+        label: "Mono";
+      }
+
+      Switch sw_mono {
+        active: true;
+        valign: center;
+      }
+
+      DropDown dd_theme {
+        notify::selected => $on_theme_changed();
+      }
+
+      Label lbl_zoom {
+        label: "13pt";
+        width-chars: 5;
+        xalign: 1;
+      }
+    }
+  };
+}

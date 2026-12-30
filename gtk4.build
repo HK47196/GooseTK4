@@ -1,0 +1,3 @@
+cmake_target = "goose_gtk4";
+exclude = ["build", "examples", "test", "tools", "gtk4_wake"];
+main_thread_only = true;

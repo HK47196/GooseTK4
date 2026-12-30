@@ -1,0 +1,37 @@
+.find-bar {
+    padding: 8px 12px;
+    background-color: rgba(127, 127, 127, 0.08);
+    border-bottom: 1px solid rgba(127, 127, 127, 0.22);
+}
+
+.match-count {
+    font-size: 9.5pt;
+    opacity: 0.78;
+}
+
+.status-footer {
+    padding: 4px 12px;
+    font-size: 9.5pt;
+    opacity: 0.86;
+}
+
+.notice-text {
+    color: #1c5ba8;
+    font-weight: 600;
+}
+
+textview.editor-view {
+    font-size: 13pt;
+}
+
+textview.theme-sepia,
+textview.theme-sepia text {
+    background-color: #f6eedc;
+    color: #3a3022;
+}
+
+textview.theme-dark,
+textview.theme-dark text {
+    background-color: #1e222a;
+    color: #dce2ee;
+}

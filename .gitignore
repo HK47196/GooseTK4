@@ -1,0 +1,11 @@
+build/
+*.o
+*.so
+*.dll
+*.dylib
+
+# Default-path goose build outputs if built without -o
+examples/showcase/app
+examples/editor/editor
+test/test_worker_wake
+test/test_codegen
