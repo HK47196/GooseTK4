@@ -3,6 +3,8 @@
 // GTK4 initialization is strictly once per process.
 namespace gtk4;
 import gen_widgets;
+import runtime;
+import input;
 
 let EVENT_SIGNAL:          i32 = 1;
 let EVENT_WINDOW_CLOSE:    i32 = 2;
@@ -10,6 +12,10 @@ let EVENT_CLOSE_REQUESTED: i32 = 3;
 let EVENT_ACTION:          i32 = 4;
 let EVENT_DIALOG_RESULT:   i32 = 5;
 let EVENT_TIMER:           i32 = 6;
+let EVENT_CLIPBOARD:       i32 = 7;
+let EVENT_KEY:             i32 = 8;
+let EVENT_CLICK:           i32 = 9;
+let EVENT_DROP:            i32 = 10;
 
 let POLL_QUIT:  i32 = 0;
 let POLL_EVENT: i32 = 1;
@@ -299,4 +305,81 @@ fn undo(w: TextView) {
 
 fn redo(w: TextView) {
     raw_textview_redo(w.widget_id);
+}
+
+extern fn raw_event_bytes(out: u8[>..]&) = "gs_gtk4_event_bytes";
+extern fn event_path_count() -> u32 = "gs_gtk4_event_path_count";
+extern fn raw_event_path(index: u32, out: u8[>..]&) = "gs_gtk4_event_path";
+extern fn raw_event_path_display(index: u32, out: u8[>..]&) = "gs_gtk4_event_path_display";
+
+fn event_bytes() -> u8[>..] {
+    var out: u8[>..] = [];
+    raw_event_bytes(out);
+    return out;
+}
+
+fn event_path(index: u32) -> u8[>..] {
+    var out: u8[>..] = [];
+    raw_event_path(index, out);
+    return out;
+}
+
+fn event_path_display(index: u32) -> u8[>..] {
+    var out: u8[>..] = [];
+    raw_event_path_display(index, out);
+    return out;
+}
+
+extern fn raw_file_dialog(id: u32, mode: i32, title: const u8[:], name: const u8[:], folder: const u8[:], tag: i32) = "gs_gtk4_file_dialog";
+
+fn file_open(w: Window, title: const u8[:], initial_folder: const u8[:], tag: i32) {
+    raw_file_dialog(w.widget_id, 0, title, "", initial_folder, tag);
+}
+
+fn file_save(w: Window, title: const u8[:], initial_name: const u8[:], initial_folder: const u8[:], tag: i32) {
+    raw_file_dialog(w.widget_id, 1, title, initial_name, initial_folder, tag);
+}
+
+fn file_open_multiple(w: Window, title: const u8[:], initial_folder: const u8[:], tag: i32) {
+    raw_file_dialog(w.widget_id, 2, title, "", initial_folder, tag);
+}
+
+fn file_open_multiple(w: Window, title: const u8[:], tag: i32) {
+    file_open_multiple(w, title, "", tag);
+}
+
+fn select_folder(w: Window, title: const u8[:], initial_folder: const u8[:], tag: i32) {
+    raw_file_dialog(w.widget_id, 3, title, "", initial_folder, tag);
+}
+
+fn select_folder(w: Window, title: const u8[:], tag: i32) {
+    select_folder(w, title, "", tag);
+}
+
+extern fn raw_clipboard_set_text(id: u32, text: const u8[:]) -> bool = "gs_gtk4_clipboard_set_text";
+extern fn raw_clipboard_has(id: u32, kind: i32, mime: const u8[:]) -> bool = "gs_gtk4_clipboard_has";
+extern fn raw_clipboard_read(id: u32, image: bool, tag: i32) = "gs_gtk4_clipboard_read";
+
+fn clipboard_set_text<W>(w: W, text: const u8[:]) -> bool {
+    return raw_clipboard_set_text(w.widget_id, text);
+}
+
+fn clipboard_has_text<W>(w: W) -> bool {
+    return raw_clipboard_has(w.widget_id, 1, "");
+}
+
+fn clipboard_has_texture<W>(w: W) -> bool {
+    return raw_clipboard_has(w.widget_id, 2, "");
+}
+
+fn clipboard_has_mime<W>(w: W, mime: const u8[:]) -> bool {
+    return raw_clipboard_has(w.widget_id, 0, mime);
+}
+
+fn clipboard_read_text<W>(w: W, tag: i32) {
+    raw_clipboard_read(w.widget_id, false, tag);
+}
+
+fn clipboard_read_texture<W>(w: W, tag: i32) {
+    raw_clipboard_read(w.widget_id, true, tag);
 }

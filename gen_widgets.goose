@@ -29,6 +29,7 @@ struct SpinButton { widget_id: u32 }
 struct ProgressBar { widget_id: u32 }
 struct Spinner { widget_id: u32 }
 struct DropDown { widget_id: u32 }
+struct Overlay { widget_id: u32 }
 struct Popover { widget_id: u32 }
 struct Picture { widget_id: u32 }
 struct Separator { widget_id: u32 }
@@ -115,6 +116,33 @@ extern fn raw_listbox_append(id: u32, child: u32) = "gs_gtk4_listbox_append";
 extern fn raw_listbox_remove(id: u32, child: u32) = "gs_gtk4_listbox_remove";
 extern fn raw_picture_set_filename(id: u32, filename: const u8[:]) = "gs_gtk4_picture_set_filename";
 extern fn raw_picture_set_can_shrink(id: u32, can_shrink: bool) = "gs_gtk4_picture_set_can_shrink";
+extern fn raw_widget_get_width(id: u32) -> i32 = "gs_gtk4_widget_get_width";
+extern fn raw_widget_get_height(id: u32) -> i32 = "gs_gtk4_widget_get_height";
+extern fn raw_widget_get_mapped(id: u32) -> bool = "gs_gtk4_widget_get_mapped";
+extern fn raw_widget_has_focus(id: u32) -> bool = "gs_gtk4_widget_has_focus";
+extern fn raw_widget_get_first_child(id: u32) -> u32 = "gs_gtk4_widget_get_first_child";
+extern fn raw_widget_get_next_sibling(id: u32) -> u32 = "gs_gtk4_widget_get_next_sibling";
+extern fn raw_widget_is_ancestor(id: u32, ancestor: u32) -> bool = "gs_gtk4_widget_is_ancestor";
+extern fn raw_widget_set_halign(id: u32, align: i32) = "gs_gtk4_widget_set_halign";
+extern fn raw_widget_set_valign(id: u32, align: i32) = "gs_gtk4_widget_set_valign";
+extern fn raw_widget_set_focusable(id: u32, focusable: bool) = "gs_gtk4_widget_set_focusable";
+extern fn raw_label_set_ellipsize(id: u32, mode: i32) = "gs_gtk4_label_set_ellipsize";
+extern fn raw_label_set_lines(id: u32, lines: i32) = "gs_gtk4_label_set_lines";
+extern fn raw_label_set_max_width_chars(id: u32, n_chars: i32) = "gs_gtk4_label_set_max_width_chars";
+extern fn raw_label_set_wrap_mode(id: u32, wrap_mode: i32) = "gs_gtk4_label_set_wrap_mode";
+extern fn raw_grid_attach(id: u32, child: u32, column: i32, row: i32, width: i32, height: i32) = "gs_gtk4_grid_attach";
+extern fn raw_grid_set_column_homogeneous(id: u32, homogeneous: bool) = "gs_gtk4_grid_set_column_homogeneous";
+extern fn raw_scrolled_window_set_child(id: u32, child: u32) = "gs_gtk4_scrolled_window_set_child";
+extern fn raw_scrolled_window_set_policy(id: u32, hscrollbar_policy: i32, vscrollbar_policy: i32) = "gs_gtk4_scrolled_window_set_policy";
+extern fn raw_scrolled_window_set_propagate_natural_height(id: u32, propagate: bool) = "gs_gtk4_scrolled_window_set_propagate_natural_height";
+extern fn raw_scrolled_window_set_max_content_height(id: u32, height: i32) = "gs_gtk4_scrolled_window_set_max_content_height";
+extern fn raw_button_set_child(id: u32, child: u32) = "gs_gtk4_button_set_child";
+extern fn raw_button_get_child(id: u32) -> u32 = "gs_gtk4_button_get_child";
+extern fn raw_popover_set_child(id: u32, child: u32) = "gs_gtk4_popover_set_child";
+extern fn raw_overlay_set_child(id: u32, child: u32) = "gs_gtk4_overlay_set_child";
+extern fn raw_overlay_add_overlay(id: u32, widget: u32) = "gs_gtk4_overlay_add_overlay";
+extern fn raw_overlay_remove_overlay(id: u32, widget: u32) = "gs_gtk4_overlay_remove_overlay";
+extern fn raw_window_set_child(id: u32, child: u32) = "gs_gtk4_window_set_child";
 
 extern fn raw_widget_is_valid(id: u32) -> bool = "gs_gtk4_widget_is_valid";
 extern fn raw_widget_release(id: u32) = "gs_gtk4_widget_release";
@@ -469,4 +497,112 @@ fn set_filename(w: Picture, filename: const u8[:]) {
 
 fn set_can_shrink(w: Picture, can_shrink: bool) {
     raw_picture_set_can_shrink(w.widget_id, can_shrink);
+}
+
+fn width<W>(w: W) -> i32 {
+    return raw_widget_get_width(w.widget_id);
+}
+
+fn height<W>(w: W) -> i32 {
+    return raw_widget_get_height(w.widget_id);
+}
+
+fn mapped<W>(w: W) -> bool {
+    return raw_widget_get_mapped(w.widget_id);
+}
+
+fn has_focus<W>(w: W) -> bool {
+    return raw_widget_has_focus(w.widget_id);
+}
+
+fn first_child<W>(w: W) -> Widget {
+    return Widget { widget_id: raw_widget_get_first_child(w.widget_id) };
+}
+
+fn next_sibling<W>(w: W) -> Widget {
+    return Widget { widget_id: raw_widget_get_next_sibling(w.widget_id) };
+}
+
+fn is_ancestor<W>(w: W, ancestor: Widget) -> bool {
+    return raw_widget_is_ancestor(w.widget_id, ancestor.widget_id);
+}
+
+fn set_halign<W>(w: W, align: i32) {
+    raw_widget_set_halign(w.widget_id, align);
+}
+
+fn set_valign<W>(w: W, align: i32) {
+    raw_widget_set_valign(w.widget_id, align);
+}
+
+fn set_focusable<W>(w: W, focusable: bool) {
+    raw_widget_set_focusable(w.widget_id, focusable);
+}
+
+fn set_ellipsize(w: Label, mode: i32) {
+    raw_label_set_ellipsize(w.widget_id, mode);
+}
+
+fn set_lines(w: Label, lines: i32) {
+    raw_label_set_lines(w.widget_id, lines);
+}
+
+fn set_max_width_chars(w: Label, n_chars: i32) {
+    raw_label_set_max_width_chars(w.widget_id, n_chars);
+}
+
+fn set_wrap_mode(w: Label, wrap_mode: i32) {
+    raw_label_set_wrap_mode(w.widget_id, wrap_mode);
+}
+
+fn attach(w: Grid, child: Widget, column: i32, row: i32, width: i32, height: i32) {
+    raw_grid_attach(w.widget_id, child.widget_id, column, row, width, height);
+}
+
+fn set_column_homogeneous(w: Grid, homogeneous: bool) {
+    raw_grid_set_column_homogeneous(w.widget_id, homogeneous);
+}
+
+fn set_child(w: ScrolledWindow, child: Widget) {
+    raw_scrolled_window_set_child(w.widget_id, child.widget_id);
+}
+
+fn set_policy(w: ScrolledWindow, hscrollbar_policy: i32, vscrollbar_policy: i32) {
+    raw_scrolled_window_set_policy(w.widget_id, hscrollbar_policy, vscrollbar_policy);
+}
+
+fn set_propagate_natural_height(w: ScrolledWindow, propagate: bool) {
+    raw_scrolled_window_set_propagate_natural_height(w.widget_id, propagate);
+}
+
+fn set_max_content_height(w: ScrolledWindow, height: i32) {
+    raw_scrolled_window_set_max_content_height(w.widget_id, height);
+}
+
+fn set_child(w: Button, child: Widget) {
+    raw_button_set_child(w.widget_id, child.widget_id);
+}
+
+fn child(w: Button) -> Widget {
+    return Widget { widget_id: raw_button_get_child(w.widget_id) };
+}
+
+fn set_child(w: Popover, child: Widget) {
+    raw_popover_set_child(w.widget_id, child.widget_id);
+}
+
+fn set_child(w: Overlay, child: Widget) {
+    raw_overlay_set_child(w.widget_id, child.widget_id);
+}
+
+fn add_overlay(w: Overlay, widget: Widget) {
+    raw_overlay_add_overlay(w.widget_id, widget.widget_id);
+}
+
+fn remove_overlay(w: Overlay, widget: Widget) {
+    raw_overlay_remove_overlay(w.widget_id, widget.widget_id);
+}
+
+fn set_child(w: Window, child: Widget) {
+    raw_window_set_child(w.widget_id, child.widget_id);
 }

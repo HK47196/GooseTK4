@@ -561,6 +561,7 @@ fn tc_test_positive_ui(r: Runner&) {
         delete_dir(td);
     };
     var full_body: u8[>..] = [];
+    format(full_body, "  <object class=\"GtkOverlay\" id=\"host\"/>\n");
     format(full_body, "  <object class=\"GtkButton\" id=\"btn\">\n");
     format(full_body, "    <signal name=\"clicked\" handler=\"on_click\"/>\n");
     format(full_body, "  </object>\n");
@@ -737,11 +738,16 @@ fn main() {
 
     var g4: const u8[:][>..] = [];
     g4.push("gtk4.goose");
+    g4.push("runtime.goose");
+    g4.push("input.goose");
     g4.push("gen_widgets.goose");
     var c4: const u8[:][>..] = [];
     c4.push("src/gtk4_shim.c");
+    c4.push("src/gtk4_transfer.c");
+    c4.push("src/gtk4_runtime.c");
+    c4.push("src/gtk4_input.c");
     c4.push("src/gtk4_gen.c");
-    tc_test_ffi_parity(r, "gtk4_symbols_defined", g4, c4, 81);
+    tc_test_ffi_parity(r, "gtk4_symbols_defined", g4, c4, 205);
 
     var gw: const u8[:][>..] = [];
     gw.push("gtk4_wake/gtk4_wake.goose");

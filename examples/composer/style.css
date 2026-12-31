@@ -1,0 +1,11 @@
+.pad { padding: 20px; }
+.title { font-size: 1.45em; font-weight: bold; }
+.note { padding: 12px; border-radius: 10px; }
+.actions {
+    background: @theme_bg_color;
+    padding: 10px;
+    border-radius: 12px;
+    margin: 6px;
+    box-shadow: 0 2px 6px alpha(black, 0.23);
+}
+textview { padding: 12px; border-radius: 10px; }

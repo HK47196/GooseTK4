@@ -9,3 +9,5 @@ examples/showcase/app
 examples/editor/editor
 test/test_worker_wake
 test/test_codegen
+examples/composer/app
+test/test_runtime

@@ -3,22 +3,28 @@ BLP ?= blueprint-compiler
 BUILD_DIR := build
 
 HANDWRITTEN_GOOSE := \
+	runtime.goose \
+	input.goose \
 	gtk4.goose \
 	gtk4_wake/gtk4_wake.goose \
 	tools/gtk_codegen.goose \
 	test/test_codegen.goose \
 	examples/showcase/app.goose \
 	examples/editor/editor.goose \
-	test/test_worker_wake.goose
+	test/test_worker_wake.goose \
+	test/test_runtime.goose \
+	examples/composer/app.goose
 
 ROOT_PROGRAMS := \
 	tools/gtk_codegen.goose \
 	test/test_codegen.goose \
 	examples/showcase/app.goose \
 	examples/editor/editor.goose \
-	test/test_worker_wake.goose
+	test/test_worker_wake.goose \
+	test/test_runtime.goose \
+	examples/composer/app.goose
 
-.PHONY: all codegen check format format-check test build run-showcase run-editor clean
+.PHONY: test-runtime run-composer all codegen check format format-check test build run-showcase run-editor clean
 
 all: check build
 
@@ -60,7 +66,12 @@ format:
 format-check:
 	$(GOOSE) format --check $(HANDWRITTEN_GOOSE) gen_widgets.goose
 
-test: check format-check
+$(BUILD_DIR)/test_gtk: test/native/test_gtk.c test/native/goose.h $(wildcard src/*.c src/*.h)
+	mkdir -p $(BUILD_DIR)
+	$(CC) $(CFLAGS) -std=c99 -Itest/native $< -o $@ $(shell pkg-config --cflags --libs gtk4) $(LDFLAGS)
+
+test: check format-check $(BUILD_DIR)/test_gtk
+	./$(BUILD_DIR)/test_gtk queue
 	GOOSE=$(GOOSE) $(GOOSE) test/test_codegen.goose
 
 build:
@@ -68,6 +79,17 @@ build:
 	$(GOOSE) build -o $(BUILD_DIR)/showcase examples/showcase/app.goose
 	$(GOOSE) build -o $(BUILD_DIR)/editor examples/editor/editor.goose
 	$(GOOSE) build -o $(BUILD_DIR)/test_worker_wake test/test_worker_wake.goose
+	$(GOOSE) build -o $(BUILD_DIR)/test_runtime test/test_runtime.goose
+	$(GOOSE) build -o $(BUILD_DIR)/composer examples/composer/app.goose
+
+test-runtime: build $(BUILD_DIR)/test_gtk
+	./$(BUILD_DIR)/test_gtk
+	$(GOOSE) test/test_runtime.goose
+	./$(BUILD_DIR)/test_runtime
+	./$(BUILD_DIR)/test_worker_wake
+
+run-composer:
+	$(GOOSE) examples/composer/app.goose
 
 run-showcase:
 	$(GOOSE) examples/showcase/app.goose

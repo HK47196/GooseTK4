@@ -263,7 +263,7 @@ fn cg_is_valid_goose_ident(name: const u8[:]) -> bool {
     return !cg_is_goose_keyword(name);
 }
 
-fn cg_widget_types() -> const u8[:][28] {
+fn cg_widget_types() -> const u8[:][29] {
     return [
         "Widget",
         "Window",
@@ -290,6 +290,7 @@ fn cg_widget_types() -> const u8[:][28] {
         "ProgressBar",
         "Spinner",
         "DropDown",
+        "Overlay",
         "Popover",
         "Picture",
         "Separator",
@@ -305,7 +306,7 @@ fn cg_is_widget_type(name: const u8[:]) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// Type mapping & method specification table (28 widgets, 82 methods).
+// Type mapping & method specification table.
 // ---------------------------------------------------------------------------
 
 struct TypeMeta {
@@ -342,7 +343,7 @@ fn cg_type_meta(name: const u8[:]) -> TypeMeta {
     if name == "Widget" {
         return TypeMeta { found: true, c_type: "uint32_t", g_type: "u32", inv_ret: "0", is_str: false, is_widget: true };
     }
-    if name == "Orientation" {
+    if name == "Orientation" || name == "Align" || name == "EllipsizeMode" || name == "WrapMode" || name == "PolicyType" {
         return TypeMeta { found: true, c_type: "int32_t", g_type: "i32", inv_ret: "0", is_str: false, is_widget: false };
     }
     return TypeMeta { found: false, c_type: "", g_type: "", inv_ret: "", is_str: false, is_widget: false };
@@ -511,6 +512,34 @@ fn cg_build_methods() -> MethodSpec[>..] {
     // Picture
     cg_add_m(ms, false, "Picture", "set_filename", "set_filename", "picture_set_filename", "GTK_IS_PICTURE", "GTK_PICTURE", false);
     cg_add_m(ms, false, "Picture", "set_can_shrink", "set_can_shrink", "picture_set_can_shrink", "GTK_IS_PICTURE", "GTK_PICTURE", false);
+
+    cg_add_m(ms, false, "Widget", "get_width", "width", "widget_get_width", "GTK_IS_WIDGET", "GTK_WIDGET", true);
+    cg_add_m(ms, false, "Widget", "get_height", "height", "widget_get_height", "GTK_IS_WIDGET", "GTK_WIDGET", true);
+    cg_add_m(ms, false, "Widget", "get_mapped", "mapped", "widget_get_mapped", "GTK_IS_WIDGET", "GTK_WIDGET", true);
+    cg_add_m(ms, false, "Widget", "has_focus", "has_focus", "widget_has_focus", "GTK_IS_WIDGET", "GTK_WIDGET", true);
+    cg_add_m(ms, false, "Widget", "get_first_child", "first_child", "widget_get_first_child", "GTK_IS_WIDGET", "GTK_WIDGET", true);
+    cg_add_m(ms, false, "Widget", "get_next_sibling", "next_sibling", "widget_get_next_sibling", "GTK_IS_WIDGET", "GTK_WIDGET", true);
+    cg_add_m(ms, false, "Widget", "is_ancestor", "is_ancestor", "widget_is_ancestor", "GTK_IS_WIDGET", "GTK_WIDGET", true);
+    cg_add_m(ms, false, "Widget", "set_halign", "set_halign", "widget_set_halign", "GTK_IS_WIDGET", "GTK_WIDGET", true);
+    cg_add_m(ms, false, "Widget", "set_valign", "set_valign", "widget_set_valign", "GTK_IS_WIDGET", "GTK_WIDGET", true);
+    cg_add_m(ms, false, "Widget", "set_focusable", "set_focusable", "widget_set_focusable", "GTK_IS_WIDGET", "GTK_WIDGET", true);
+    cg_add_m(ms, false, "Label", "set_ellipsize", "set_ellipsize", "label_set_ellipsize", "GTK_IS_LABEL", "GTK_LABEL", false);
+    cg_add_m(ms, false, "Label", "set_lines", "set_lines", "label_set_lines", "GTK_IS_LABEL", "GTK_LABEL", false);
+    cg_add_m(ms, false, "Label", "set_max_width_chars", "set_max_width_chars", "label_set_max_width_chars", "GTK_IS_LABEL", "GTK_LABEL", false);
+    cg_add_m(ms, false, "Label", "set_wrap_mode", "set_wrap_mode", "label_set_wrap_mode", "GTK_IS_LABEL", "GTK_LABEL", false);
+    cg_add_m(ms, false, "Grid", "attach", "attach", "grid_attach", "GTK_IS_GRID", "GTK_GRID", false);
+    cg_add_m(ms, false, "Grid", "set_column_homogeneous", "set_column_homogeneous", "grid_set_column_homogeneous", "GTK_IS_GRID", "GTK_GRID", false);
+    cg_add_m(ms, false, "ScrolledWindow", "set_child", "set_child", "scrolled_window_set_child", "GTK_IS_SCROLLED_WINDOW", "GTK_SCROLLED_WINDOW", false);
+    cg_add_m(ms, false, "ScrolledWindow", "set_policy", "set_policy", "scrolled_window_set_policy", "GTK_IS_SCROLLED_WINDOW", "GTK_SCROLLED_WINDOW", false);
+    cg_add_m(ms, false, "ScrolledWindow", "set_propagate_natural_height", "set_propagate_natural_height", "scrolled_window_set_propagate_natural_height", "GTK_IS_SCROLLED_WINDOW", "GTK_SCROLLED_WINDOW", false);
+    cg_add_m(ms, false, "ScrolledWindow", "set_max_content_height", "set_max_content_height", "scrolled_window_set_max_content_height", "GTK_IS_SCROLLED_WINDOW", "GTK_SCROLLED_WINDOW", false);
+    cg_add_m(ms, false, "Button", "set_child", "set_child", "button_set_child", "GTK_IS_BUTTON", "GTK_BUTTON", false);
+    cg_add_m(ms, false, "Button", "get_child", "child", "button_get_child", "GTK_IS_BUTTON", "GTK_BUTTON", false);
+    cg_add_m(ms, false, "Popover", "set_child", "set_child", "popover_set_child", "GTK_IS_POPOVER", "GTK_POPOVER", false);
+    cg_add_m(ms, false, "Overlay", "set_child", "set_child", "overlay_set_child", "GTK_IS_OVERLAY", "GTK_OVERLAY", false);
+    cg_add_m(ms, false, "Overlay", "add_overlay", "add_overlay", "overlay_add_overlay", "GTK_IS_OVERLAY", "GTK_OVERLAY", false);
+    cg_add_m(ms, false, "Overlay", "remove_overlay", "remove_overlay", "overlay_remove_overlay", "GTK_IS_OVERLAY", "GTK_OVERLAY", false);
+    cg_add_m(ms, false, "Window", "set_child", "set_child", "window_set_child", "GTK_IS_WINDOW", "GTK_WINDOW", false);
 
     return ms;
 }
@@ -841,6 +870,14 @@ fn cmd_api(typelib_dir: const u8[:], out_c: const u8[:], out_goose: const u8[:])
                 format(call, "c_", p.name);
             } else if p.ptype == "Widget" {
                 format(call, "GTK_WIDGET(c_", p.name, ")");
+            } else if p.ptype == "Align" {
+                format(call, "(GtkAlign)", p.name);
+            } else if p.ptype == "EllipsizeMode" {
+                format(call, "(PangoEllipsizeMode)", p.name);
+            } else if p.ptype == "WrapMode" {
+                format(call, "(PangoWrapMode)", p.name);
+            } else if p.ptype == "PolicyType" {
+                format(call, "(GtkPolicyType)", p.name);
             } else if p.ptype == "Orientation" {
                 format(call, "(", p.name, " == 1 ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL)");
             } else if p.ptype == "gboolean" {
@@ -856,6 +893,8 @@ fn cmd_api(typelib_dir: const u8[:], out_c: const u8[:], out_goose: const u8[:])
         } else if ret_is_str {
             format(c_out, "    const char *res = ", call, ";\n");
             format(c_out, "    gs_gtk4_append_cstr(out, res);\n");
+        } else if m.ret_type == "Widget" {
+            format(c_out, "    uint32_t res = gs_gtk4_borrow_widget(", call, ");\n");
         } else if m.ret_type == "gboolean" {
             format(c_out, "    ", c_ret, " res = ", call, " ? true : false;\n");
         } else {
@@ -949,7 +988,11 @@ fn cmd_api(typelib_dir: const u8[:], out_c: const u8[:], out_goose: const u8[:])
         } else if ret_is_str {
             format(g_out, " -> u8[>..] {\n    var out: u8[>..] = [];\n    ", call, ", out);\n    return out;\n", tail);
         } else {
-            format(g_out, " -> ", rm.g_type, " {\n    return ", call, ");\n", tail);
+            if m.ret_type == "Widget" {
+                format(g_out, " -> Widget {\n    return Widget { widget_id: ", call, ") };\n", tail);
+            } else {
+                format(g_out, " -> ", rm.g_type, " {\n    return ", call, ");\n", tail);
+            }
         }
     }
 

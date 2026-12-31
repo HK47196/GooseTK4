@@ -562,3 +562,191 @@ void gs_gtk4_picture_set_can_shrink(uint32_t id, bool can_shrink) {
     if (!obj || !GTK_IS_PICTURE(obj)) return;
     gtk_picture_set_can_shrink(GTK_PICTURE(obj), can_shrink ? TRUE : FALSE);
 }
+
+int32_t gs_gtk4_widget_get_width(uint32_t id) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_WIDGET(obj)) return 0;
+    int32_t res = (int32_t)gtk_widget_get_width(GTK_WIDGET(obj));
+    return res;
+}
+
+int32_t gs_gtk4_widget_get_height(uint32_t id) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_WIDGET(obj)) return 0;
+    int32_t res = (int32_t)gtk_widget_get_height(GTK_WIDGET(obj));
+    return res;
+}
+
+bool gs_gtk4_widget_get_mapped(uint32_t id) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_WIDGET(obj)) return false;
+    bool res = gtk_widget_get_mapped(GTK_WIDGET(obj)) ? true : false;
+    return res;
+}
+
+bool gs_gtk4_widget_has_focus(uint32_t id) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_WIDGET(obj)) return false;
+    bool res = gtk_widget_has_focus(GTK_WIDGET(obj)) ? true : false;
+    return res;
+}
+
+uint32_t gs_gtk4_widget_get_first_child(uint32_t id) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_WIDGET(obj)) return 0;
+    uint32_t res = gs_gtk4_borrow_widget(gtk_widget_get_first_child(GTK_WIDGET(obj)));
+    return res;
+}
+
+uint32_t gs_gtk4_widget_get_next_sibling(uint32_t id) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_WIDGET(obj)) return 0;
+    uint32_t res = gs_gtk4_borrow_widget(gtk_widget_get_next_sibling(GTK_WIDGET(obj)));
+    return res;
+}
+
+bool gs_gtk4_widget_is_ancestor(uint32_t id, uint32_t ancestor) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_WIDGET(obj)) return false;
+    GObject *c_ancestor = gs_gtk4_resolve_obj(ancestor);
+    if (!c_ancestor || !GTK_IS_WIDGET(c_ancestor)) return false;
+    bool res = gtk_widget_is_ancestor(GTK_WIDGET(obj), GTK_WIDGET(c_ancestor)) ? true : false;
+    return res;
+}
+
+void gs_gtk4_widget_set_halign(uint32_t id, int32_t align) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_WIDGET(obj)) return;
+    gtk_widget_set_halign(GTK_WIDGET(obj), (GtkAlign)align);
+}
+
+void gs_gtk4_widget_set_valign(uint32_t id, int32_t align) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_WIDGET(obj)) return;
+    gtk_widget_set_valign(GTK_WIDGET(obj), (GtkAlign)align);
+}
+
+void gs_gtk4_widget_set_focusable(uint32_t id, bool focusable) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_WIDGET(obj)) return;
+    gtk_widget_set_focusable(GTK_WIDGET(obj), focusable ? TRUE : FALSE);
+}
+
+void gs_gtk4_label_set_ellipsize(uint32_t id, int32_t mode) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_LABEL(obj)) return;
+    gtk_label_set_ellipsize(GTK_LABEL(obj), (PangoEllipsizeMode)mode);
+}
+
+void gs_gtk4_label_set_lines(uint32_t id, int32_t lines) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_LABEL(obj)) return;
+    gtk_label_set_lines(GTK_LABEL(obj), lines);
+}
+
+void gs_gtk4_label_set_max_width_chars(uint32_t id, int32_t n_chars) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_LABEL(obj)) return;
+    gtk_label_set_max_width_chars(GTK_LABEL(obj), n_chars);
+}
+
+void gs_gtk4_label_set_wrap_mode(uint32_t id, int32_t wrap_mode) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_LABEL(obj)) return;
+    gtk_label_set_wrap_mode(GTK_LABEL(obj), (PangoWrapMode)wrap_mode);
+}
+
+void gs_gtk4_grid_attach(uint32_t id, uint32_t child, int32_t column, int32_t row, int32_t width, int32_t height) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_GRID(obj)) return;
+    GObject *c_child = gs_gtk4_resolve_obj(child);
+    if (!c_child || !GTK_IS_WIDGET(c_child)) return;
+    gtk_grid_attach(GTK_GRID(obj), GTK_WIDGET(c_child), column, row, width, height);
+}
+
+void gs_gtk4_grid_set_column_homogeneous(uint32_t id, bool homogeneous) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_GRID(obj)) return;
+    gtk_grid_set_column_homogeneous(GTK_GRID(obj), homogeneous ? TRUE : FALSE);
+}
+
+void gs_gtk4_scrolled_window_set_child(uint32_t id, uint32_t child) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_SCROLLED_WINDOW(obj)) return;
+    GObject *c_child = gs_gtk4_resolve_obj(child);
+    if (!c_child || !GTK_IS_WIDGET(c_child)) return;
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(obj), GTK_WIDGET(c_child));
+}
+
+void gs_gtk4_scrolled_window_set_policy(uint32_t id, int32_t hscrollbar_policy, int32_t vscrollbar_policy) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_SCROLLED_WINDOW(obj)) return;
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(obj), (GtkPolicyType)hscrollbar_policy, (GtkPolicyType)vscrollbar_policy);
+}
+
+void gs_gtk4_scrolled_window_set_propagate_natural_height(uint32_t id, bool propagate) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_SCROLLED_WINDOW(obj)) return;
+    gtk_scrolled_window_set_propagate_natural_height(GTK_SCROLLED_WINDOW(obj), propagate ? TRUE : FALSE);
+}
+
+void gs_gtk4_scrolled_window_set_max_content_height(uint32_t id, int32_t height) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_SCROLLED_WINDOW(obj)) return;
+    gtk_scrolled_window_set_max_content_height(GTK_SCROLLED_WINDOW(obj), height);
+}
+
+void gs_gtk4_button_set_child(uint32_t id, uint32_t child) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_BUTTON(obj)) return;
+    GObject *c_child = gs_gtk4_resolve_obj(child);
+    if (!c_child || !GTK_IS_WIDGET(c_child)) return;
+    gtk_button_set_child(GTK_BUTTON(obj), GTK_WIDGET(c_child));
+}
+
+uint32_t gs_gtk4_button_get_child(uint32_t id) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_BUTTON(obj)) return 0;
+    uint32_t res = gs_gtk4_borrow_widget(gtk_button_get_child(GTK_BUTTON(obj)));
+    return res;
+}
+
+void gs_gtk4_popover_set_child(uint32_t id, uint32_t child) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_POPOVER(obj)) return;
+    GObject *c_child = gs_gtk4_resolve_obj(child);
+    if (!c_child || !GTK_IS_WIDGET(c_child)) return;
+    gtk_popover_set_child(GTK_POPOVER(obj), GTK_WIDGET(c_child));
+}
+
+void gs_gtk4_overlay_set_child(uint32_t id, uint32_t child) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_OVERLAY(obj)) return;
+    GObject *c_child = gs_gtk4_resolve_obj(child);
+    if (!c_child || !GTK_IS_WIDGET(c_child)) return;
+    gtk_overlay_set_child(GTK_OVERLAY(obj), GTK_WIDGET(c_child));
+}
+
+void gs_gtk4_overlay_add_overlay(uint32_t id, uint32_t widget) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_OVERLAY(obj)) return;
+    GObject *c_widget = gs_gtk4_resolve_obj(widget);
+    if (!c_widget || !GTK_IS_WIDGET(c_widget)) return;
+    gtk_overlay_add_overlay(GTK_OVERLAY(obj), GTK_WIDGET(c_widget));
+}
+
+void gs_gtk4_overlay_remove_overlay(uint32_t id, uint32_t widget) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_OVERLAY(obj)) return;
+    GObject *c_widget = gs_gtk4_resolve_obj(widget);
+    if (!c_widget || !GTK_IS_WIDGET(c_widget)) return;
+    gtk_overlay_remove_overlay(GTK_OVERLAY(obj), GTK_WIDGET(c_widget));
+}
+
+void gs_gtk4_window_set_child(uint32_t id, uint32_t child) {
+    GObject *obj = gs_gtk4_resolve_obj(id);
+    if (!obj || !GTK_IS_WINDOW(obj)) return;
+    GObject *c_child = gs_gtk4_resolve_obj(child);
+    if (!c_child || !GTK_IS_WIDGET(c_child)) return;
+    gtk_window_set_child(GTK_WINDOW(obj), GTK_WIDGET(c_child));
+}

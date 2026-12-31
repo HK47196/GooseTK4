@@ -4,13 +4,6 @@
 #define GS_GTK4_MAX_SLOTS 1048575u /* 20-bit index limit */
 #define GS_GTK4_POLL_DRAIN_BUDGET 64
 
-#define GS_GTK4_EVENT_SIGNAL 1
-#define GS_GTK4_EVENT_WINDOW_CLOSE 2
-#define GS_GTK4_EVENT_CLOSE_REQUESTED 3
-#define GS_GTK4_EVENT_ACTION 4
-#define GS_GTK4_EVENT_DIALOG_RESULT 5
-#define GS_GTK4_EVENT_TIMER 6
-
 #define GS_GTK4_POLL_QUIT 0
 #define GS_GTK4_POLL_EVENT 1
 #define GS_GTK4_POLL_IDLE 2
@@ -33,6 +26,7 @@ typedef struct {
     uint32_t gen;
     uint32_t next_free;
     uint8_t alive;
+    uint8_t borrowed;
     uint8_t is_window;
     uint8_t confirm_close;
     uint8_t close_pending;
@@ -44,11 +38,6 @@ typedef struct {
     int32_t tag;
 } gs_gtk4_cb_data;
 
-typedef struct {
-    gs_gtk4_event ev;
-    char *str;
-} gs_gtk4_qitem;
-
 static int g_state = GS_STATE_UNINIT;
 static GCancellable *g_cancel = NULL;
 
@@ -58,7 +47,7 @@ static uint32_t g_free_head = 0;
 
 static GHashTable *g_timers = NULL; /* GUINT_TO_POINTER(source_id) -> GINT_TO_POINTER(tag) */
 static GQueue g_events = G_QUEUE_INIT;
-static char *g_last_event_str = NULL;
+static gs_gtk4_qitem g_last;
 
 static int32_t g_open_windows = 0;
 static int32_t g_quit_requested = 0;
@@ -100,7 +89,7 @@ void gs_gtk4_append_cstr(gs_rref out, const char *text) {
     }
 }
 
-static bool is_valid_utf8_no_nul(gs_gtk4_bytes b) {
+bool gs_gtk4_valid_text(gs_gtk4_bytes b) {
     if (b.len < 0) return false;
     if (b.len == 0) return true;
     if (!b.data) return false;
@@ -132,68 +121,72 @@ static char **split_lines_dup(gs_gtk4_bytes b, size_t *out_count) {
     return arr;
 }
 
-static void free_last_event_str(void) {
-    g_free(g_last_event_str);
-    g_last_event_str = NULL;
+bool gs_gtk4_active(void) {
+    return g_state == GS_STATE_ACTIVE;
 }
 
-/* Single growable event queue; coalesce=true updates matching queued node in place. */
-static void event_push(
-    int32_t kind,
-    uint32_t source,
-    int32_t tag,
-    int32_t int_val,
-    double f64_val,
-    const char *str_val,
-    bool coalesce
-) {
-    if (coalesce) {
-        for (GList *l = g_events.tail; l != NULL; l = l->prev) {
-            gs_gtk4_qitem *it = (gs_gtk4_qitem *)l->data;
-            if (it->ev.kind == kind && it->ev.source == source && it->ev.tag == tag) {
-                it->ev.int_val = int_val;
-                it->ev.f64_val = f64_val;
-                g_free(it->str);
-                it->str = (str_val && str_val[0] != '\0') ? g_strdup(str_val) : NULL;
+GCancellable *gs_gtk4_cancel_token(void) {
+    return g_cancel;
+}
+
+static void clear_payload(gs_gtk4_qitem *item) {
+    g_free(item->str);
+    g_clear_pointer(&item->bytes, g_bytes_unref);
+    g_clear_pointer(&item->paths, g_ptr_array_unref);
+    *item = (gs_gtk4_qitem){0};
+}
+
+void gs_gtk4_enqueue(gs_gtk4_qitem item) {
+    if (!gs_gtk4_active() ||
+        (item.require_live_source && !gs_gtk4_resolve_obj(item.ev.source))) {
+        clear_payload(&item);
+        return;
+    }
+    if (item.notification) {
+        for (GList *l = g_events.tail; l; l = l->prev) {
+            gs_gtk4_qitem *it = l->data;
+            if (it->notification == item.notification && it->ev.kind == item.ev.kind &&
+                it->ev.source == item.ev.source && it->ev.tag == item.ev.tag) {
+                clear_payload(it);
+                *it = item;
                 return;
             }
         }
     }
-
-    gs_gtk4_qitem *it = (gs_gtk4_qitem *)g_malloc0(sizeof(gs_gtk4_qitem));
-    it->ev.kind = kind;
-    it->ev.source = source;
-    it->ev.tag = tag;
-    it->ev.int_val = int_val;
-    it->ev.f64_val = f64_val;
-    it->str = (str_val && str_val[0] != '\0') ? g_strdup(str_val) : NULL;
+    gs_gtk4_qitem *it = g_new(gs_gtk4_qitem, 1);
+    *it = item;
     g_queue_push_tail(&g_events, it);
 }
 
+static void event_push(int32_t kind, uint32_t source, int32_t tag, int32_t int_val,
+                       double f64_val, const char *str_val, bool coalesce) {
+    gs_gtk4_enqueue((gs_gtk4_qitem){
+        .ev = {kind, source, tag, int_val, f64_val},
+        .str = g_strdup(str_val),
+        .notification = coalesce ? 1 : 0
+    });
+}
+
 static bool event_pop(gs_gtk4_event *out) {
-    while (g_events.length > 0) {
-        gs_gtk4_qitem *it = (gs_gtk4_qitem *)g_queue_pop_head(&g_events);
+    gs_gtk4_qitem *it;
+    while ((it = g_queue_pop_head(&g_events))) {
+        uint32_t source = it->ev.source;
+        bool valid = !it->require_live_source || gs_gtk4_resolve_obj(source);
         if (it->ev.kind == GS_GTK4_EVENT_TIMER) {
-            if (!g_timers || !g_hash_table_contains(g_timers, GUINT_TO_POINTER(it->ev.source))) {
-                g_free(it->str);
-                g_free(it);
-                continue;
-            }
+            valid = g_timers && g_hash_table_contains(g_timers, GUINT_TO_POINTER(source));
         } else if (it->ev.kind == GS_GTK4_EVENT_CLOSE_REQUESTED) {
-            uint32_t idx = handle_idx(it->ev.source);
-            uint32_t gen = handle_gen(it->ev.source);
-            if (!g_slots || idx == 0 || idx >= g_slot_cap ||
-                !g_slots[idx].alive || (g_slots[idx].gen & 0xFFFu) != gen ||
-                !g_slots[idx].confirm_close) {
-                g_free(it->str);
-                g_free(it);
-                continue;
-            }
-            g_slots[idx].close_pending = 0;
+            uint32_t idx = handle_idx(source);
+            valid = gs_gtk4_resolve_obj(source) && g_slots[idx].confirm_close;
+            if (valid) g_slots[idx].close_pending = 0;
         }
-        free_last_event_str();
+        if (!valid) {
+            clear_payload(it);
+            g_free(it);
+            continue;
+        }
+        clear_payload(&g_last);
+        g_last = *it;
         *out = it->ev;
-        g_last_event_str = it->str;
         g_free(it);
         return true;
     }
@@ -202,11 +195,11 @@ static bool event_pop(gs_gtk4_event *out) {
 
 static void events_clear(void) {
     gs_gtk4_qitem *it;
-    while ((it = (gs_gtk4_qitem *)g_queue_pop_head(&g_events)) != NULL) {
-        g_free(it->str);
+    while ((it = g_queue_pop_head(&g_events))) {
+        clear_payload(it);
         g_free(it);
     }
-    free_last_event_str();
+    clear_payload(&g_last);
 }
 
 static bool grow_slots(void) {
@@ -247,6 +240,14 @@ static uint32_t lookup_handle(GObject *obj) {
     return (h != 0 && gs_gtk4_resolve_obj(h) == obj) ? h : 0;
 }
 
+static void borrowed_gone(gpointer data, GObject *obj) {
+    uint32_t h = GPOINTER_TO_UINT(data);
+    if (gs_gtk4_resolve_obj(h) != obj) return;
+    /* The object is finalizing, so release only the slot and registrations. */
+    g_slots[handle_idx(h)].obj = NULL;
+    gs_gtk4_release_slot(h);
+}
+
 void gs_gtk4_release_slot(uint32_t h) {
     if (h == 0 || !g_slots) return;
     uint32_t idx = handle_idx(h);
@@ -255,6 +256,8 @@ void gs_gtk4_release_slot(uint32_t h) {
     gs_gtk4_slot *s = &g_slots[idx];
     if (!s->alive || (s->gen & 0xFFFu) != gen) return;
     GObject *obj = s->obj;
+    bool borrowed = s->borrowed;
+    s->borrowed = 0;
     s->obj = NULL;
     s->alive = 0;
     s->is_window = 0;
@@ -262,10 +265,19 @@ void gs_gtk4_release_slot(uint32_t h) {
     s->close_pending = 0;
     s->close_tag = 0;
     s->gen = (s->gen + 1) & 0xFFFu;
-    if (s->gen == 0) s->gen = 1;
-    s->next_free = g_free_head;
-    g_free_head = idx;
+    /* Retire the slot on generation wrap. A stale key filter, queued result
+     * or weak handle must never identify a different object after churn. */
+    if (s->gen) {
+        s->next_free = g_free_head;
+        g_free_head = idx;
+    }
+    gs_gtk4_disconnect_owner(h);
     if (obj) {
+        if (borrowed) {
+            g_object_weak_unref(obj, borrowed_gone, GUINT_TO_POINTER(h));
+            g_object_set_qdata(obj, g_handle_quark, NULL);
+            return;
+        }
         if (GTK_IS_CSS_PROVIDER(obj)) {
             GdkDisplay *display = gdk_display_get_default();
             if (display) {
@@ -330,6 +342,11 @@ static gs_gtk4_cb_data *make_cb_data(uint32_t handle, int32_t tag) {
     return cb;
 }
 
+static void free_cb_data(gpointer data, GClosure *closure) {
+    (void)closure;
+    g_free(data);
+}
+
 static gboolean on_window_close_request(GtkWindow *window, gpointer user_data) {
     gs_gtk4_cb_data *cb = (gs_gtk4_cb_data *)user_data;
     if (g_state != GS_STATE_ACTIVE || !g_slots) return FALSE;
@@ -362,13 +379,21 @@ static void on_window_destroy(GtkWidget *widget, gpointer user_data) {
     gs_gtk4_release_slot(cb->handle);
 }
 
-uint32_t gs_gtk4_register_obj(GObject *obj, bool is_window) {
+static uint32_t register_object(GObject *obj, bool is_window, bool borrowed) {
     if (!obj || g_state != GS_STATE_ACTIVE) return 0;
     if (!g_handle_quark) {
         g_handle_quark = g_quark_from_static_string("goose-gtk4-handle");
     }
     uint32_t existing = lookup_handle(obj);
-    if (existing != 0) return existing;
+    if (existing != 0) {
+        gs_gtk4_slot *s = &g_slots[handle_idx(existing)];
+        if (s->borrowed && !borrowed) {
+            g_object_weak_unref(obj, borrowed_gone, GUINT_TO_POINTER(existing));
+            s->borrowed = 0;
+            g_object_ref(obj);
+        }
+        return existing;
+    }
 
     if (g_free_head == 0 && !grow_slots()) {
         return 0;
@@ -378,7 +403,8 @@ uint32_t gs_gtk4_register_obj(GObject *obj, bool is_window) {
     g_free_head = s->next_free;
     s->next_free = 0;
     if (s->gen == 0) s->gen = 1;
-    s->obj = g_object_ref_sink(obj);
+    s->borrowed = borrowed;
+    s->obj = borrowed ? obj : g_object_ref_sink(obj);
     s->alive = 1;
     s->is_window = is_window ? 1 : 0;
     s->confirm_close = 0;
@@ -386,6 +412,7 @@ uint32_t gs_gtk4_register_obj(GObject *obj, bool is_window) {
     s->close_tag = 0;
     uint32_t h = encode_handle(idx, s->gen);
     g_object_set_qdata(obj, g_handle_quark, GUINT_TO_POINTER(h));
+    if (borrowed) g_object_weak_ref(obj, borrowed_gone, GUINT_TO_POINTER(h));
 
     if (is_window) {
         g_open_windows++;
@@ -394,7 +421,7 @@ uint32_t gs_gtk4_register_obj(GObject *obj, bool is_window) {
             "close-request",
             G_CALLBACK(on_window_close_request),
             make_cb_data(h, 0),
-            (GClosureNotify)g_free,
+            free_cb_data,
             0
         );
         g_signal_connect_data(
@@ -402,11 +429,20 @@ uint32_t gs_gtk4_register_obj(GObject *obj, bool is_window) {
             "destroy",
             G_CALLBACK(on_window_destroy),
             make_cb_data(h, 0),
-            (GClosureNotify)g_free,
+            free_cb_data,
             0
         );
     }
     return h;
+}
+
+uint32_t gs_gtk4_register_obj(GObject *obj, bool is_window) {
+    return register_object(obj, is_window, false);
+}
+
+uint32_t gs_gtk4_borrow_widget(GtkWidget *widget) {
+    /* Traversal must not keep discarded rows or GTK's private children alive. */
+    return register_object(G_OBJECT(widget), false, true);
 }
 
 static gboolean on_poll_timeout(gpointer user_data) {
@@ -419,6 +455,7 @@ static gboolean on_poll_timeout(gpointer user_data) {
 
 typedef struct {
     GClosure closure;
+    uint32_t owner;
     int32_t tag;
 } GooseSignalClosure;
 
@@ -485,7 +522,12 @@ static void goose_signal_marshal(
     const char *sig_name = (hint && hint->signal_id) ? g_signal_name(hint->signal_id) : NULL;
     bool coalesce = (sig_name != NULL && strcmp(sig_name, "value-changed") == 0);
 
-    event_push(GS_GTK4_EVENT_SIGNAL, src, gc->tag, int_val, f64_val, str_val, coalesce);
+    gs_gtk4_enqueue((gs_gtk4_qitem){
+        .ev = {GS_GTK4_EVENT_SIGNAL, gc->owner ? gc->owner : src, gc->tag, int_val, f64_val},
+        .str = g_strdup(str_val),
+        .notification = coalesce ? 1 : 0,
+        .require_live_source = gc->owner != 0
+    });
 
     if (return_value != NULL) {
         if (G_VALUE_HOLDS_BOOLEAN(return_value)) {
@@ -498,6 +540,14 @@ static void goose_signal_marshal(
             );
         }
     }
+}
+
+GClosure *gs_gtk4_signal_closure(uint32_t owner, int32_t tag) {
+    GClosure *closure = g_closure_new_simple(sizeof(GooseSignalClosure), NULL);
+    ((GooseSignalClosure *)closure)->owner = owner;
+    ((GooseSignalClosure *)closure)->tag = tag;
+    g_closure_set_marshal(closure, goose_signal_marshal);
+    return closure;
 }
 
 #define GOOSE_TYPE_BUILDER_SCOPE (goose_builder_scope_get_type())
@@ -564,9 +614,7 @@ static GClosure *goose_builder_scope_create_closure(
         return NULL;
     }
 
-    GClosure *closure = g_closure_new_simple(sizeof(GooseSignalClosure), NULL);
-    ((GooseSignalClosure *)closure)->tag = GPOINTER_TO_INT(found_val);
-    g_closure_set_marshal(closure, goose_signal_marshal);
+    GClosure *closure = gs_gtk4_signal_closure(0, GPOINTER_TO_INT(found_val));
     if (object != NULL) {
         g_object_watch_closure(object, closure);
     }
@@ -775,7 +823,42 @@ int32_t gs_gtk4_poll_event(gs_gtk4_event *out, int32_t timeout_ms) {
 }
 
 void gs_gtk4_event_str(gs_rref out) {
-    gs_gtk4_append_cstr(out, g_last_event_str);
+    gs_gtk4_append_cstr(out, g_last.str);
+}
+
+void gs_gtk4_event_bytes(gs_rref out) {
+    if (!g_last.bytes) return;
+    gsize n = 0;
+    const void *data = g_bytes_get_data(g_last.bytes, &n);
+    if (n && n <= G_MAXINT64) gs_bld_append(out, data, (int64_t)n);
+}
+
+uint32_t gs_gtk4_event_path_count(void) {
+    return g_last.paths ? g_last.paths->len : 0;
+}
+
+void gs_gtk4_event_path(uint32_t i, gs_rref out) {
+    if (i < gs_gtk4_event_path_count())
+        gs_gtk4_append_cstr(out, g_ptr_array_index(g_last.paths, i));
+}
+
+void gs_gtk4_event_path_display(uint32_t i, gs_rref out) {
+    if (i >= gs_gtk4_event_path_count()) return;
+    g_autofree char *display = g_filename_display_name(g_ptr_array_index(g_last.paths, i));
+    gs_gtk4_append_cstr(out, display);
+}
+
+void gs_gtk4_event_key(uint32_t *keyval, uint32_t *code, uint32_t *mods) {
+    *keyval = g_last.keyval;
+    *code = g_last.keycode;
+    *mods = g_last.modifiers;
+}
+
+void gs_gtk4_event_pointer(double *x, double *y, uint32_t *button, uint32_t *target) {
+    *x = g_last.x;
+    *y = g_last.y;
+    *button = g_last.button;
+    *target = g_last.target;
 }
 
 /* ==================== Window Close Intercept & Actions ==================== */
@@ -835,7 +918,7 @@ void gs_gtk4_window_add_action(uint32_t win_id, gs_gtk4_bytes name, int32_t tag)
         "activate",
         G_CALLBACK(on_simple_action_activate),
         make_cb_data(win_id, tag),
-        (GClosureNotify)g_free,
+        free_cb_data,
         0
     );
     g_action_map_add_action(G_ACTION_MAP(group), G_ACTION(action));
@@ -891,85 +974,6 @@ void gs_gtk4_alert_choose(
     if (btns) g_strfreev(btns);
     free(cmsg);
     free(cdet);
-}
-
-static bool is_dialog_cancel_error(const GError *err) {
-    if (!err) return false;
-    return g_error_matches(err, GTK_DIALOG_ERROR, GTK_DIALOG_ERROR_DISMISSED) ||
-           g_error_matches(err, GTK_DIALOG_ERROR, GTK_DIALOG_ERROR_CANCELLED) ||
-           g_error_matches(err, G_IO_ERROR, G_IO_ERROR_CANCELLED);
-}
-
-static void finish_file_dialog(gs_gtk4_cb_data *cb, GFile *file, GError *err, const char *no_path_msg) {
-    if (err || !file) {
-        if (g_state == GS_STATE_ACTIVE) {
-            if (!err || is_dialog_cancel_error(err)) {
-                event_push(GS_GTK4_EVENT_DIALOG_RESULT, cb->handle, cb->tag, 0, 0.0, NULL, false);
-            } else {
-                event_push(GS_GTK4_EVENT_DIALOG_RESULT, cb->handle, cb->tag, -1, 0.0, err->message, false);
-            }
-        }
-        if (err) g_error_free(err);
-    } else {
-        char *path = g_file_get_path(file);
-        if (g_state == GS_STATE_ACTIVE) {
-            if (!path || path[0] == '\0') {
-                event_push(GS_GTK4_EVENT_DIALOG_RESULT, cb->handle, cb->tag, -1, 0.0, no_path_msg, false);
-            } else {
-                event_push(GS_GTK4_EVENT_DIALOG_RESULT, cb->handle, cb->tag, 1, 0.0, path, false);
-            }
-        }
-        g_free(path);
-        g_object_unref(file);
-    }
-    g_free(cb);
-}
-
-static void on_file_open_done(GObject *source, GAsyncResult *res, gpointer user_data) {
-    GError *err = NULL;
-    GFile *file = gtk_file_dialog_open_finish(GTK_FILE_DIALOG(source), res, &err);
-    finish_file_dialog((gs_gtk4_cb_data *)user_data, file, err, "Selected file has no local filesystem path");
-}
-
-static void on_file_save_done(GObject *source, GAsyncResult *res, gpointer user_data) {
-    GError *err = NULL;
-    GFile *file = gtk_file_dialog_save_finish(GTK_FILE_DIALOG(source), res, &err);
-    finish_file_dialog((gs_gtk4_cb_data *)user_data, file, err, "Selected location has no local filesystem path");
-}
-
-static void start_file_dialog(
-    uint32_t win_id,
-    gs_gtk4_bytes title,
-    gs_gtk4_bytes initial_name,
-    bool is_save,
-    int32_t tag
-) {
-    if (g_state != GS_STATE_ACTIVE) return;
-    GObject *obj = gs_gtk4_resolve_obj(win_id);
-    GtkWindow *parent = (obj && GTK_IS_WINDOW(obj)) ? GTK_WINDOW(obj) : NULL;
-    char *ctitle = gs_gtk4_dup_cstr(title);
-    GtkFileDialog *dlg = gtk_file_dialog_new();
-    if (ctitle && ctitle[0] != '\0') gtk_file_dialog_set_title(dlg, ctitle);
-    gtk_file_dialog_set_modal(dlg, TRUE);
-    if (is_save) {
-        char *cname = gs_gtk4_dup_cstr(initial_name);
-        if (cname && cname[0] != '\0') gtk_file_dialog_set_initial_name(dlg, cname);
-        free(cname);
-        gtk_file_dialog_save(dlg, parent, g_cancel, on_file_save_done, make_cb_data(win_id, tag));
-    } else {
-        gtk_file_dialog_open(dlg, parent, g_cancel, on_file_open_done, make_cb_data(win_id, tag));
-    }
-    g_object_unref(dlg);
-    free(ctitle);
-}
-
-void gs_gtk4_file_open(uint32_t win_id, gs_gtk4_bytes title, int32_t tag) {
-    gs_gtk4_bytes empty = { NULL, 0 };
-    start_file_dialog(win_id, title, empty, false, tag);
-}
-
-void gs_gtk4_file_save(uint32_t win_id, gs_gtk4_bytes title, gs_gtk4_bytes initial_name, int32_t tag) {
-    start_file_dialog(win_id, title, initial_name, true, tag);
 }
 
 /* ==================== Timers ==================== */
@@ -1270,7 +1274,7 @@ void gs_gtk4_textview_get_text(uint32_t id, gs_rref out) {
 bool gs_gtk4_textview_set_text(uint32_t id, gs_gtk4_bytes text) {
     GObject *obj = gs_gtk4_resolve_obj(id);
     if (!obj || !GTK_IS_TEXT_VIEW(obj)) return false;
-    if (!is_valid_utf8_no_nul(text) || text.len > (int64_t)G_MAXINT) return false;
+    if (!gs_gtk4_valid_text(text) || text.len > (int64_t)G_MAXINT) return false;
     GtkTextBuffer *buf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(obj));
     const char *src = (text.data && text.len > 0) ? (const char *)text.data : "";
     gint len = (text.data && text.len > 0) ? (gint)text.len : 0;
@@ -1281,7 +1285,7 @@ bool gs_gtk4_textview_set_text(uint32_t id, gs_gtk4_bytes text) {
 bool gs_gtk4_textview_insert_at_cursor(uint32_t id, gs_gtk4_bytes text) {
     GObject *obj = gs_gtk4_resolve_obj(id);
     if (!obj || !GTK_IS_TEXT_VIEW(obj)) return false;
-    if (!is_valid_utf8_no_nul(text) || text.len > (int64_t)G_MAXINT) return false;
+    if (!gs_gtk4_valid_text(text) || text.len > (int64_t)G_MAXINT) return false;
     if (text.len == 0) return true;
     GtkTextBuffer *buf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(obj));
     gtk_text_buffer_begin_user_action(buf);
@@ -1339,7 +1343,7 @@ void gs_gtk4_textview_select_range(uint32_t id, int32_t start_char, int32_t end_
 bool gs_gtk4_textview_replace_selection(uint32_t id, gs_gtk4_bytes replacement) {
     GObject *obj = gs_gtk4_resolve_obj(id);
     if (!obj || !GTK_IS_TEXT_VIEW(obj)) return false;
-    if (!is_valid_utf8_no_nul(replacement) || replacement.len > (int64_t)G_MAXINT) return false;
+    if (!gs_gtk4_valid_text(replacement) || replacement.len > (int64_t)G_MAXINT) return false;
     GtkTextBuffer *buf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(obj));
     GtkTextIter s_it, e_it;
     if (!gtk_text_buffer_get_selection_bounds(buf, &s_it, &e_it)) return false;
@@ -1355,7 +1359,7 @@ bool gs_gtk4_textview_replace_selection(uint32_t id, gs_gtk4_bytes replacement) 
 bool gs_gtk4_textview_replace_all_text(uint32_t id, gs_gtk4_bytes text) {
     GObject *obj = gs_gtk4_resolve_obj(id);
     if (!obj || !GTK_IS_TEXT_VIEW(obj)) return false;
-    if (!is_valid_utf8_no_nul(text) || text.len > (int64_t)G_MAXINT) return false;
+    if (!gs_gtk4_valid_text(text) || text.len > (int64_t)G_MAXINT) return false;
     GtkTextBuffer *buf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(obj));
     GtkTextIter s_it, e_it;
     gtk_text_buffer_get_bounds(buf, &s_it, &e_it);
