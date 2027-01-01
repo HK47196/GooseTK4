@@ -10,7 +10,17 @@ A thin, non-reentrant **GTK4** package for [Goose](https://github.com/aardappel/
 
 See the [runtime API guide](docs/runtime.md) for widget construction, input policies, file dialogs, clipboard data and TextView editing. The [scratchpad example](examples/composer/app.goose) combines them in a single polling loop. See [architecture](docs/architecture.md) for design details.
 
-## Prerequisites
+## Windows builds from Linux
+
+On x86-64 Linux, run `make windows` for a runnable Windows x64 directory or
+`make package-windows` for **`build/win64.zip`**. Both targets download a pinned
+Goose compiler, LLVM-MinGW and GTK4 into the build tree. Extract the whole ZIP
+on Windows and run `win64/bin/showcase.exe`, `editor.exe` or `composer.exe`.
+
+See [Cross-compiling for Windows](docs/windows.md) for Linux host tools, packaging
+your own application, offline builds and smoke tests.
+
+## Native build prerequisites
 
 - Goose `v2026.6` (auto-detected at `../goose-v2026.6-linux-x64/goose` or on `PATH`)
 - GTK4 (>= 4.12) development headers and binary typelibs (`Gtk-4.0.typelib`, `libgirepository-2.0.so.0`, GLib >= 2.80)

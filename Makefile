@@ -24,7 +24,7 @@ ROOT_PROGRAMS := \
 	test/test_runtime.goose \
 	examples/composer/app.goose
 
-.PHONY: test-runtime run-composer all codegen check format format-check test build run-showcase run-editor clean
+.PHONY: test-runtime run-composer all codegen check format format-check test build run-showcase run-editor clean windows package-windows
 
 all: check build
 
@@ -81,6 +81,13 @@ build:
 	$(GOOSE) build -o $(BUILD_DIR)/test_worker_wake test/test_worker_wake.goose
 	$(GOOSE) build -o $(BUILD_DIR)/test_runtime test/test_runtime.goose
 	$(GOOSE) build -o $(BUILD_DIR)/composer examples/composer/app.goose
+
+windows:
+	python3 -B tools/windows/build.py "$(BUILD_DIR)"
+
+package-windows: windows
+	python3 -m zipfile -c "$(BUILD_DIR)/win64.zip.tmp" "$(BUILD_DIR)/win64"
+	mv "$(BUILD_DIR)/win64.zip.tmp" "$(BUILD_DIR)/win64.zip"
 
 test-runtime: build $(BUILD_DIR)/test_gtk
 	./$(BUILD_DIR)/test_gtk
